@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digresser</title>
+  <script src="/static/three.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f0f0f; --surface: #1a1a1a; --border: #242424;
+      --text: #e8e8e8; --text-dim: #555; --text-mid: #888;
+      --accent: #7c6af7; --accent-dim: #3d3566;
+--user-bg: #1e2235; --user-border: #2d3550; --code-bg: #141414;
+      --branch-color: #5db85d; --quad-border: #1e1e1e;
+    }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.6; height: 100dvh; overflow: hidden; display: grid; grid-template-columns: 25% 1fr; grid-template-rows: 100dvh; }
+
+    /* Left column */
+    #left-col { display: flex; flex-direction: column; border-right: 1px solid var(--quad-border); min-height: 0; overflow: hidden; }
+    .quad-header { display: flex; align-items: center; gap: 6px; padding: 9px 14px; border-bottom: 1px solid var(--quad-border); flex-shrink: 0; }
+    .quad-title { font-size: 9px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-dim); flex: 1; }
+    .quad-title .brand { color: var(--accent); }
+    .quad-btn { background: none; border: 1px solid var(--border); border-radius: 3px; color: var(--text-dim); cursor: pointer; font-size: 9px; font-family: inherit; padding: 2px 6px; letter-spacing: 0.05em; transition: color 0.15s, border-color 0.15s; }
+    .quad-btn:hover { color: var(--text); border-color: var(--text-mid); }
+
+    /* TL – Notebooks */
+    #tl { flex: 0 0 38%; display: flex; flex-direction: column; border-bottom: 1px solid var(--quad-border); min-height: 0; overflow: hidden; }
+    #notebooks-list { flex: 1; overflow-y: auto; padding: 4px 4px; }
+    .empty-notebooks { font-size: 11px; color: var(--text-dim); padding: 8px 10px; opacity: 0.45; }
+    .notebook-item { display: flex; align-items: center; gap: 6px; padding: 5px 8px; cursor: pointer; border-radius: 4px; transition: background 0.1s; }
+    .notebook-item:hover { background: rgba(255,255,255,0.04); }
+    .notebook-item.current { background: rgba(124,106,247,0.08); }
+    .notebook-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex-shrink: 0; opacity: 0; transition: opacity 0.15s; }
+    .notebook-item.current .notebook-dot { opacity: 1; }
+    .notebook-info { flex: 1; min-width: 0; }
+    .notebook-name { font-size: 11px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+    .notebook-item.current .notebook-name { color: var(--accent); }
+    .notebook-meta { font-size: 9px; color: var(--text-dim); margin-top: 1px; }
+    .notebook-del { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 13px; padding: 0 2px; opacity: 0; transition: opacity 0.1s, color 0.1s; flex-shrink: 0; line-height: 1; }
+    .notebook-item:hover .notebook-del { opacity: 1; }
+    .notebook-del:hover { color: #e06c75; }
+
+    /* BL – Map */
+    #bl { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; position: relative; }
+    #canvas-wrap { flex: 1; position: relative; overflow: hidden; min-height: 0; background: #080810; }
+    #canvas-hint { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; color: var(--text-dim); pointer-events: none; opacity: 0.3; z-index: 2; }
+    #canvas-hint .logo { font-size: 28px; color: var(--accent); display: block; margin-bottom: 6px; }
+    #canvas-hint p { font-size: 11px; }
+    #zoom-controls { position: absolute; bottom: 10px; right: 10px; display: flex; flex-direction: column; gap: 3px; z-index: 2; }
+    #zoom-controls button { width: 24px; height: 24px; background: var(--surface); border: 1px solid var(--border); color: var(--text-dim); cursor: pointer; border-radius: 4px; font-size: 13px; transition: color 0.15s, border-color 0.15s; }
+    #zoom-controls button:hover { color: var(--text); border-color: var(--text-mid); }
+    #ctrl-hint { position: absolute; bottom: 10px; left: 8px; font-size: 9px; color: var(--text-dim); opacity: 0.5; pointer-events: none; letter-spacing: 0.03em; z-index: 2; }
+
+    /* Right column */
+    #right-col { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+    #panel-header { padding: 9px 20px; border-bottom: 1px solid var(--quad-border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; gap: 8px; min-height: 38px; }
+    #panel-title { font-size: 11px; color: var(--text-mid); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+    #header-btns { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+    #close-split-btn { display: none; background: none; border: 1px solid rgba(93,184,93,0.3); border-radius: 3px; color: var(--branch-color); cursor: pointer; font-size: 10px; font-family: inherit; padding: 2px 7px; }
+    #close-split-btn:hover { background: rgba(93,184,93,0.08); }
+
+    /* Panel content (conversation area) */
+    #panel-content { flex: 1; overflow: hidden; position: relative; min-height: 0; }
+    .thread-panel { position: absolute; inset: 0; overflow-y: auto; padding: 28px 20px; display: none; flex-direction: column; gap: 22px; scroll-behavior: smooth; align-items: center; }
+    .thread-panel.active { display: flex; }
+    .thread-panel.split-left { display: flex !important; right: 50%; border-right: 1px solid var(--border); }
+    .thread-panel.split-right { display: flex !important; left: 50%; }
+    .thread-panel::-webkit-scrollbar { width: 5px; }
+    .thread-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    .base-context { opacity: 0.35; pointer-events: none; display: flex; flex-direction: column; gap: 22px; width: 100%; max-width: 640px; }
+    .branch-divider { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--branch-color); flex-shrink: 0; width: 100%; max-width: 640px; }
+    .branch-divider::before, .branch-divider::after { content: ''; flex: 1; height: 1px; background: rgba(93,184,93,0.2); }
+    .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 8px; color: var(--text-dim); pointer-events: none; }
+    .empty-state p { font-size: 13px; }
+
+    /* Messages */
+    .message { display: flex; flex-direction: column; gap: 8px; max-width: 640px; width: 100%; }
+    .message.user { align-self: flex-end; align-items: flex-end; max-width: 80%; }
+    .message.assistant { align-self: flex-start; align-items: flex-start; }
+    .message-label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
+    .message.user .message-label { color: #6b8ed6; }
+    .message.assistant .message-label { color: var(--accent); }
+    .bubble { padding: 12px 16px; border-radius: 12px; word-break: break-word; }
+    .message.user .bubble { background: var(--user-bg); border: 1px solid var(--user-border); border-bottom-right-radius: 4px; }
+    .message.assistant .bubble { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+.bubble pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px; overflow-x: auto; margin: 8px 0; font-size: 13px; }
+    .bubble code { font-family: 'Cascadia Code','Fira Code',monospace; background: var(--code-bg); padding: 1px 5px; border-radius: 3px; font-size: 0.88em; }
+    .bubble pre code { background: none; padding: 0; }
+    .bubble p+p { margin-top: 8px; } .bubble ul,.bubble ol { padding-left: 20px; margin: 6px 0; } .bubble li+li { margin-top: 3px; }
+    .bubble h1,.bubble h2,.bubble h3 { margin: 12px 0 6px; font-weight: 600; }
+    .bubble h1 { font-size: 1.15em; } .bubble h2 { font-size: 1.05em; } .bubble h3 { font-size: 0.98em; }
+    .bubble blockquote { border-left: 3px solid var(--accent-dim); padding-left: 12px; color: var(--text-mid); margin: 8px 0; }
+    .bubble table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 0.9em; }
+    .bubble th, .bubble td { border: 1px solid var(--border); padding: 7px 12px; text-align: left; }
+    .bubble th { background: rgba(124,106,247,0.12); color: var(--text); font-weight: 600; }
+    .bubble tr:nth-child(even) td { background: rgba(255,255,255,0.03); }
+    .bubble tr:hover td { background: rgba(124,106,247,0.07); }
+    .bubble strong { font-weight: 600; color: #d0d0d0; } .bubble em { font-style: italic; color: #bbb; }
+    .bubble a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+    .cursor { display: inline-block; width: 2px; height: 1em; background: var(--accent); margin-left: 2px; vertical-align: middle; animation: blink 0.8s step-end infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .typing-dots { display: inline-flex; gap: 1px; align-items: baseline; height: 18px; }
+    .typing-dots span { color: var(--text-dim); font-size: 20px; line-height: 1; animation: dotpulse 1.2s ease-in-out infinite; }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes dotpulse { 0%,80%,100% { opacity: 0.2; } 40% { opacity: 1; } }
+    .meta-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+    .usage-tag { font-size: 10px; color: var(--text-dim); }
+    .dl-btn, .branch-btn { font-size: 10px; background: none; border: 1px solid var(--border); border-radius: 4px; padding: 1px 7px; cursor: pointer; font-family: inherit; transition: color 0.15s, border-color 0.15s; color: var(--text-dim); }
+    .dl-btn:hover { color: var(--accent); border-color: var(--accent); }
+    .branch-btn:hover { color: var(--branch-color); border-color: var(--branch-color); }
+    .code-block-wrap { margin: 8px 0; }
+    .code-block-wrap pre { margin: 0; display: none; }
+    .code-block-wrap.code-visible pre { display: block; }
+    .code-toolbar { display: flex; gap: 6px; margin-bottom: 4px; }
+    .run-btn { background: rgba(124,106,247,0.18); border: 1px solid var(--accent-dim); border-radius: 4px; color: var(--accent); cursor: pointer; font-size: 10px; padding: 2px 8px; font-family: inherit; transition: background 0.15s; }
+    .run-btn:hover { background: rgba(124,106,247,0.35); }
+    .toggle-code-btn { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--text-dim); cursor: pointer; font-size: 10px; padding: 2px 8px; font-family: inherit; transition: color 0.15s, border-color 0.15s; }
+    .toggle-code-btn:hover { color: var(--accent); border-color: var(--accent); }
+    .code-runner { display: block; width: 100%; height: 440px; border: 1px solid var(--border); border-radius: 6px; margin-top: 6px; background: #fff; }
+
+    /* Input area */
+    #input-area { border-top: 1px solid var(--quad-border); display: flex; flex-shrink: 0; }
+    #input-single { flex: 1; padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 9px; }
+    #input-split { flex: 1; display: none; }
+    #input-split.active { display: flex; }
+    .input-half { flex: 1; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .input-half + .input-half { border-left: 1px solid var(--quad-border); }
+    .input-half-label { font-size: 9px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .input-half-label.for-active { color: var(--accent); }
+    .input-half-label.for-split { color: var(--branch-color); }
+    .query-row-split { display: flex; gap: 8px; align-items: flex-end; }
+    .query-split { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 13px; padding: 9px 12px; font-family: inherit; resize: none; min-height: 40px; max-height: 120px; line-height: 1.5; transition: border-color 0.15s; overflow-y: auto; }
+    .query-split:focus { outline: none; border-color: var(--accent-dim); }
+    #query-left:focus { border-color: var(--accent-dim); }
+    #query-right:focus { border-color: rgba(93,184,93,0.45); }
+    .query-split::placeholder { color: var(--text-dim); }
+    .send-btn-split { background: var(--surface); color: var(--text-mid); border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px; cursor: pointer; font-size: 12px; font-weight: 600; height: 40px; white-space: nowrap; transition: all 0.15s; }
+    .send-btn-split:hover { opacity: 0.85; }
+    .send-btn-split:disabled { opacity: 0.35; cursor: not-allowed; }
+    #send-btn-left { background: var(--accent); color: #fff; border-color: var(--accent); }
+    #send-btn-right { background: var(--branch-color); color: #fff; border-color: var(--branch-color); }
+    #branch-banner { display: none; align-items: center; gap: 8px; padding: 6px 10px; background: rgba(93,184,93,0.07); border: 1px solid rgba(93,184,93,0.25); border-radius: 6px; font-size: 11px; color: var(--branch-color); }
+    #branch-banner .label { font-weight: 600; white-space: nowrap; }
+    #branch-preview { color: var(--text-dim); font-style: italic; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #cancel-branch { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 14px; padding: 0 2px; }
+    #cancel-branch:hover { color: var(--text); }
+    #query-row { display: flex; gap: 10px; align-items: flex-end; }
+    #query { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 14px; padding: 10px 14px; font-family: inherit; resize: none; min-height: 44px; max-height: 160px; line-height: 1.5; transition: border-color 0.15s; overflow-y: auto; }
+    #query:focus { outline: none; border-color: var(--accent-dim); }
+    #query.branch-mode { border-color: rgba(93,184,93,0.4); }
+    #query::placeholder { color: var(--text-dim); }
+    #send-btn { background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 10px 20px; cursor: pointer; font-size: 13px; font-weight: 600; height: 44px; white-space: nowrap; transition: opacity 0.15s; }
+    #send-btn:hover { opacity: 0.85; } #send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .input-hint { font-size: 11px; color: var(--text-dim); }
+  </style>
+</head>
+<body>
+
+<!-- Left column -->
+<div id="left-col">
+
+  <!-- TL: Notebooks -->
+  <div id="tl">
+    <div class="quad-header">
+      <span class="quad-title"><span class="brand">Digresser</span> · Notebooks</span>
+      <button class="quad-btn" id="new-btn" title="New notebook">+</button>
+      <button class="quad-btn" id="save-btn" title="Save session to file">save</button>
+      <button class="quad-btn" id="load-btn" title="Load session from file">load</button>
+      <input type="file" id="file-input" accept=".json" style="display:none">
+    </div>
+    <div id="notebooks-list">
+      <div class="empty-notebooks">No notebooks yet</div>
+    </div>
+  </div>
+
+  <!-- BL: Map -->
+  <div id="bl">
+    <div class="quad-header">
+      <span class="quad-title">Map</span>
+    </div>
+    <div id="canvas-wrap">
+      <div id="canvas-hint">
+        <span class="logo">◈</span>
+        <p>Tree appears here</p>
+      </div>
+      <div id="zoom-controls">
+        <button id="zoom-in-btn">+</button>
+        <button id="zoom-fit-btn">⊡</button>
+        <button id="zoom-out-btn">−</button>
+      </div>
+      <div id="ctrl-hint">ctrl+click to split</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Right column -->
+<div id="right-col">
+
+  <div id="panel-header">
+    <span id="panel-title">Start a conversation</span>
+    <div id="header-btns">
+      <button id="close-split-btn">✕ split</button>
+    </div>
+  </div>
+
+  <div id="panel-content">
+    <!-- thread panels injected here -->
+  </div>
+
+  <div id="input-area">
+    <!-- Single mode -->
+    <div id="input-single">
+      <div id="branch-banner">
+        <span class="label">⎇ branch from:</span>
+        <span id="branch-preview"></span>
+        <button id="cancel-branch">✕</button>
+      </div>
+      <div id="query-row">
+        <textarea id="query" placeholder="Ask anything… (Enter to send, Shift+Enter for newline)" rows="1"></textarea>
+        <button id="send-btn">Send</button>
+      </div>
+      <div class="input-hint">Shift+Enter for newline</div>
+    </div>
+    <!-- Split mode -->
+    <div id="input-split">
+      <div class="input-half" id="input-half-left">
+        <div class="input-half-label for-active" id="label-left">Active thread</div>
+        <div class="query-row-split">
+          <textarea class="query-split" id="query-left" placeholder="Send to active… (Enter to send)" rows="1"></textarea>
+          <button class="send-btn-split" id="send-btn-left">Send</button>
+        </div>
+      </div>
+      <div class="input-half" id="input-half-right">
+        <div class="input-half-label for-split" id="label-right">Pinned thread</div>
+        <div class="query-row-split">
+          <textarea class="query-split" id="query-right" placeholder="Send to pinned… (Enter to send)" rows="1"></textarea>
+          <button class="send-btn-split" id="send-btn-right">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────
+  let threads = [];
+  let activeThread = null;
+  let splitThread  = null;
+  let branchPending = null;
+  let isStreaming = false;
+  let threadCounter = 0;
+  let nodeCounter = 0;
+  let currentSessionFilename = null;
+
+  // ── DOM refs ───────────────────────────────────────────────
+  const panelContentEl  = document.getElementById('panel-content');
+  const panelTitleEl    = document.getElementById('panel-title');
+  const queryEl         = document.getElementById('query');
+  const sendBtn         = document.getElementById('send-btn');
+  const branchBannerEl  = document.getElementById('branch-banner');
+  const branchPreviewEl = document.getElementById('branch-preview');
+  const canvasHintEl    = document.getElementById('canvas-hint');
+  const closeSplitBtn   = document.getElementById('close-split-btn');
+
+  // ── Markdown ───────────────────────────────────────────────
+  function renderMarkdown(text) {
+    const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    function inlineMd(s) {
+      return s.replace(/\*\*\*(.+?)\*\*\*/g,'<strong><em>$1</em></strong>')
+               .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+               .replace(/\*(.+?)\*/g,'<em>$1</em>')
+               .replace(/`([^`]+)`/g, (_,c) => `<code>${esc(c)}</code>`);
+    }
+    function renderTableLines(lines) {
+      let html = '<table>', headDone = false;
+      for (const row of lines) {
+        const t = row.trim();
+        if (!t) continue;
+        // separator row: only |, -, :, spaces
+        if (/^[\|\-\:\s]+$/.test(t)) { headDone = true; continue; }
+        const cells = t.replace(/^\||\|$/g, '').split('|');
+        if (!headDone) {
+          html += '<thead><tr>' + cells.map(c => `<th>${inlineMd(c.trim())}</th>`).join('') + '</tr></thead>';
+          headDone = true;
+        } else {
+          html += '<tr>' + cells.map(c => `<td>${inlineMd(c.trim())}</td>`).join('') + '</tr>';
+        }
+      }
+      return html + '</table>';
+    }
+    // Split on fenced code blocks first
+    const parts = text.split(/(```[\w]*\n?[\s\S]*?```)/g);
+    const processed = parts.map((part, i) => {
+      if (i % 2 === 1) {
+        return part.replace(/```(\w*)\n?([\s\S]*?)```/, (_,lang,c) => {
+          const code = c.trimEnd();
+          const runnable = lang === 'html' || lang === 'javascript' || lang === 'js';
+          if (runnable) {
+            const id = `c${_codeSeq++}`;
+            _codeStore[id] = code;
+            return `<div class="code-block-wrap"><div class="code-toolbar"><button class="run-btn" data-code-id="${id}">▶ Run</button><button class="toggle-code-btn" onclick="window.toggleCode(this)">{ } Show code</button></div><pre><code>${esc(code)}</code></pre></div>`;
+          }
+          return `<pre><code>${esc(code)}</code></pre>`;
+        });
+      }
+      // Line-by-line table detection (no regex backtracking risk)
+      const lines = part.split('\n');
+      const out = [];
+      let tableLines = [];
+      for (const line of lines) {
+        if (line.trimStart().startsWith('|')) {
+          tableLines.push(line);
+        } else {
+          if (tableLines.length) { out.push(renderTableLines(tableLines)); tableLines = []; }
+          out.push(line);
+        }
+      }
+      if (tableLines.length) out.push(renderTableLines(tableLines));
+      return out.join('\n');
+    });
+    let h = processed.join('');
+    h = h.replace(/`([^`]+)`/g, (_,c) => `<code>${esc(c)}</code>`);
+    h = h.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+    h = h.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    h = h.replace(/\*(.+?)\*/g, '<em>$1</em>');
+    h = h.replace(/^### (.+)$/gm, '<h3>$1</h3>'); h = h.replace(/^## (.+)$/gm, '<h2>$1</h2>'); h = h.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+    h = h.replace(/^[-*]{3,}$/gm, '<hr>'); h = h.replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>');
+    h = h.replace(/^\s*[-*+] (.+)$/gm, '<li>$1</li>'); h = h.replace(/(<li>[\s\S]+?<\/li>)/g, '<ul>$1</ul>'); h = h.replace(/<\/ul>\s*<ul>/g, '');
+    h = h.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank">$1</a>');
+    h = h.replace(/\n\n+/g, '</p><p>'); h = h.replace(/([^>])\n([^<])/g, '$1<br>$2');
+    return `<p>${h}</p>`;
+  }
+
+  // ── Code runner ────────────────────────────────────────────────
+  const _codeStore = {};
+  let _codeSeq = 0;
+
+  window.toggleCode = function(btn) {
+    const wrap = btn.closest('.code-block-wrap');
+    wrap.classList.toggle('code-visible');
+    btn.textContent = wrap.classList.contains('code-visible') ? '{ } Hide code' : '{ } Show code';
+  };
+
+  document.addEventListener('click', function(e) {
+    if (!e.target.classList.contains('run-btn')) return;
+    const id = e.target.dataset.codeId;
+    const code = _codeStore[id];
+    if (!code) return;
+    const wrap = e.target.closest('.code-block-wrap');
+    const existing = wrap.querySelector('iframe.code-runner');
+    if (existing) { existing.remove(); e.target.textContent = '▶ Run'; return; }
+    const iframe = document.createElement('iframe');
+    iframe.className = 'code-runner';
+    iframe.srcdoc = code;
+    wrap.appendChild(iframe);
+    e.target.textContent = '✕ Close';
+  });
+
+  // ── Three.js Canvas ──────────────────────────────────────────────
+  const TNODE_W = 180, TNODE_H = 90;   // thread node world size (width × total height)
+  const TNODE_GAP = 24, TCOL_W = 260;  // vert gap between nodes; horiz between depth columns
+  const PAD_X = 40, PAD_Y = 40;
+  const SPLIT_CLR = '#5db85d';
+  const EDGE_PALETTE = [0x1a6080, 0x603080, 0x1a6860, 0x806020, 0x802020, 0x204080];
+  function getEdgeColor(childThread) {
+    const parent = childThread.parentThread;
+    if (!parent) return 0x2a5060;
+    const idx = threads.indexOf(parent);
+    return EDGE_PALETTE[idx % EDGE_PALETTE.length];
+  }
+  function addEdgeMesh(scene, x1, y1, x2, y2, color) {
+    const dx = x2-x1, dy = y2-y1, len = Math.sqrt(dx*dx+dy*dy);
+    if (len < 1) return;
+    const geo = new THREE.PlaneGeometry(len, 3);
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set((x1+x2)/2, (y1+y2)/2, 0.5);
+    mesh.rotation.z = Math.atan2(dy, dx);
+    scene.add(mesh);
+  }
+
+  let scene, camera, renderer, raycaster;
+  let camTX = 200, camTY = -150, camTZ = 650;
+  let isPanning = false, panX0, panY0, camX0, camY0;
+  let lastFocusThread = null;
+
+  function _rr(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x+r, y); ctx.lineTo(x+w-r, y); ctx.arcTo(x+w,y,x+w,y+r,r);
+    ctx.lineTo(x+w,y+h-r); ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+    ctx.lineTo(x+r,y+h); ctx.arcTo(x,y+h,x,y+h-r,r);
+    ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r);
+    ctx.closePath();
+  }
+
+  function wrapText(ctx, text, maxWidth) {
+    const words = text.split(' ');
+    const lines = [];
+    let current = '';
+    for (const word of words) {
+      const test = current ? current + ' ' + word : word;
+      if (ctx.measureText(test).width <= maxWidth) { current = test; }
+      else { if (current) lines.push(current); current = word; }
+    }
+    if (current) lines.push(current);
+    return lines;
+  }
+
+  function getThreadTitle(thread) {
+    const first = thread.canvasNodes.find(function(n) { return n.role === 'assistant'; });
+    if (!first || !first.content || first.content === '\u2026') {
+      return thread.depth === 0 ? 'Root Thread' : 'Branch';
+    }
+    const text = first.content;
+    const m = text.match(/^#{1,3}\s+(.+)$/m);
+    if (m) return m[1].replace(/[*_`]/g, '').trim();
+    return text.split('\n')[0].replace(/^#+\s*/, '').trim().slice(0, 55) || 'Branch';
+  }
+
+  function makeThreadTex(title, isActive, isSplit) {
+    const CW = 360, CH = 180, TITLE_PX = 68;
+    const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
+    const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, CW, CH);
+    // Title above the box
+    ctx.font = 'bold 24px "Segoe UI",sans-serif';
+    ctx.fillStyle = isActive ? '#c8d8ff' : (isSplit ? SPLIT_CLR : '#5a6a8a');
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    wrapText(ctx, title, CW - 16).slice(0, 2).forEach(function(line, i) {
+      ctx.fillText(line, CW / 2, 4 + i * 32);
+    });
+    // Rounded rect ("square")
+    const rP = 6, rTop = TITLE_PX, rW = CW - rP * 2, rH = CH - rTop - rP, rR = 20;
+    ctx.fillStyle = isActive ? '#14103c' : (isSplit ? 'rgba(93,184,93,0.10)' : '#060b16');
+    _rr(ctx, rP, rTop, rW, rH, rR); ctx.fill();
+    ctx.strokeStyle = isSplit ? SPLIT_CLR : (isActive ? '#5070ff' : '#1c2c44');
+    ctx.lineWidth = isActive || isSplit ? 2.5 : 1.5;
+    if (!isActive && !isSplit) ctx.setLineDash([6, 4]);
+    _rr(ctx, rP, rTop, rW, rH, rR); ctx.stroke();
+    ctx.setLineDash([]);
+    const t = new THREE.CanvasTexture(cv); t.needsUpdate = true; return t;
+  }
+
+  function initThree() {
+    const wrap = document.getElementById('canvas-wrap');
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x080810);
+    scene.fog = new THREE.FogExp2(0x080810, 0.0002);
+    scene.add(new THREE.AmbientLight(0x334466, 1.0));
+    const dLight = new THREE.DirectionalLight(0x6688bb, 1.5);
+    dLight.position.set(2, 3, 5); scene.add(dLight);
+    camera = new THREE.PerspectiveCamera(38, wrap.clientWidth / wrap.clientHeight, 1, 4000);
+    camera.position.set(camTX, camTY, camTZ);
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    const el = renderer.domElement;
+    el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;cursor:grab;';
+    wrap.insertBefore(el, wrap.firstChild);
+    raycaster = new THREE.Raycaster();
+
+    el.addEventListener('mousedown', function(e) {
+      if (e.button !== 0) return;
+      isPanning = true; panX0 = e.clientX; panY0 = e.clientY; camX0 = camTX; camY0 = camTY;
+      el.style.cursor = 'grabbing';
+    });
+    window.addEventListener('mousemove', function(e) {
+      if (!isPanning) return;
+      var f = camTZ / 600;
+      camTX = camX0 - (e.clientX - panX0) * f * 0.85;
+      camTY = camY0 + (e.clientY - panY0) * f * 0.85;
+    });
+    window.addEventListener('mouseup', function() { isPanning = false; el.style.cursor = 'grab'; });
+    el.addEventListener('wheel', function(e) {
+      e.preventDefault();
+      camTZ = Math.max(80, Math.min(2500, camTZ + e.deltaY * 0.8));
+    }, { passive: false });
+
+    var downX, downY;
+    el.addEventListener('mousedown', function(e) { downX = e.clientX; downY = e.clientY; });
+    el.addEventListener('mouseup', function(e) {
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) return;
+      var rect = el.getBoundingClientRect();
+      var mouse = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(mouse, camera);
+      var hits = raycaster.intersectObjects(scene.children, true);
+      for (var i = 0; i < hits.length; i++) {
+        var ud = hits[i].object.userData;
+        if (!ud.thread) continue;
+        if (isStreaming) return;
+        if (e.ctrlKey || e.metaKey) setSplitThread(ud.thread);
+        else { clearSplit(); setActiveThread(ud.thread, ud.msgEl); }
+        return;
+      }
+    });
+
+    new ResizeObserver(function() {
+      camera.aspect = wrap.clientWidth / wrap.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    }).observe(wrap);
+
+    document.getElementById('zoom-in-btn').onclick  = function() { camTZ = Math.max(80, camTZ * 0.72); };
+    document.getElementById('zoom-out-btn').onclick = function() { camTZ = Math.min(2500, camTZ * 1.4); };
+    document.getElementById('zoom-fit-btn').onclick = fitView;
+
+    canvasHintEl.style.zIndex = '2';
+    animateThree();
+  }
+
+  function animateThree() {
+    requestAnimationFrame(animateThree);
+    camera.position.x += (camTX - camera.position.x) * 0.075;
+    camera.position.y += (camTY - camera.position.y) * 0.075;
+    camera.position.z += (camTZ - camera.position.z) * 0.075;
+    camera.lookAt(camera.position.x, camera.position.y, 0);
+    renderer.render(scene, camera);
+  }
+
+  function focusCameraOnActive() {
+    const t = activeThread;
+    if (!t || t._mapX === undefined) return;
+    camTX = t._mapX + TNODE_W / 2;
+    camTY = -(t._mapY + TNODE_H / 2);
+    // Don't touch camTZ — preserve current zoom
+  }
+
+  function fitView() {
+    const pts = threads.filter(function(t) { return t._mapX !== undefined; })
+      .map(function(t) { return { cx: t._mapX + TNODE_W / 2, cy: t._mapY + TNODE_H / 2 }; });
+    if (!pts.length) return;
+    camTX = pts.reduce(function(s,p) { return s+p.cx; }, 0) / pts.length;
+    camTY = -(pts.reduce(function(s,p) { return s+p.cy; }, 0) / pts.length);
+    const rx = Math.max.apply(null, pts.map(function(p){return p.cx;})) - Math.min.apply(null, pts.map(function(p){return p.cx;}));
+    const ry = Math.max.apply(null, pts.map(function(p){return p.cy;})) - Math.min.apply(null, pts.map(function(p){return p.cy;}));
+    camTZ = Math.max(300, Math.max(rx, ry) * 2.0 + 300);
+  }
+
+  function getActivePath() {
+    const path = new Set();
+    let t = activeThread; while (t) { path.add(t); t = t.parentThread; }
+    if (splitThread) { let s = splitThread; while (s) { path.add(s); s = s.parentThread; } }
+    return path;
+  }
+
+  function branchSummary(thread) {
+    if (thread.summary) return thread.summary;
+    const node = thread.canvasNodes.find(function(n) { return n.role === 'user'; });
+    const text = (node && node.content) || thread.previewText || 'Branch';
+    const words = text.replace(/\n/g, ' ').trim().split(/\s+/).filter(Boolean);
+    return words.slice(0, 4).join(' ') + (words.length > 4 ? '\u2026' : '');
+  }
+
+  function allCanvasNodes() { return threads.flatMap(function(t) { return t.canvasNodes; }); }
+
+  function computeLayout() {
+    const UNIT = TNODE_H + TNODE_GAP;
+    // Build children map
+    const childrenOf = new Map();
+    for (const t of threads) {
+      const key = t.parentThread ? t.parentThread.id : null;
+      if (!childrenOf.has(key)) childrenOf.set(key, []);
+      childrenOf.get(key).push(t);
+    }
+    // Sort each sibling group by branch-point order
+    for (const children of childrenOf.values()) {
+      children.sort(function(a, b) {
+        if (!a.parentThread) return 0;
+        const ai = a.parentThread.canvasNodes.findIndex(function(n) { return n.id === a.branchAfterNodeId; });
+        const bi = b.parentThread ? b.parentThread.canvasNodes.findIndex(function(n) { return n.id === b.branchAfterNodeId; }) : 0;
+        return (ai < 0 ? 0 : ai) - (bi < 0 ? 0 : bi);
+      });
+    }
+    // Count leaf slots for a subtree
+    function leafCount(t) {
+      const ch = childrenOf.get(t.id) || [];
+      if (!ch.length) return 1;
+      return ch.reduce(function(s, c) { return s + leafCount(c); }, 0);
+    }
+    // Place subtree recursively; returns next available Y
+    function place(t, x, startY) {
+      const ch = childrenOf.get(t.id) || [];
+      t._mapX = x;
+      if (!ch.length) { t._mapY = startY; return startY + UNIT; }
+      let cy = startY;
+      for (const c of ch) cy = place(c, x + TCOL_W, cy);
+      // Center this node between first and last child's vertical midpoints
+      const firstMid = ch[0]._mapY + TNODE_H / 2;
+      const lastMid  = ch[ch.length - 1]._mapY + TNODE_H / 2;
+      t._mapY = (firstMid + lastMid) / 2 - TNODE_H / 2;
+      return cy;
+    }
+    const roots = childrenOf.get(null) || [];
+    let y = PAD_Y;
+    for (const root of roots) {
+      place(root, PAD_X, y);
+      y += leafCount(root) * UNIT;
+    }
+  }
+
+  let renderScheduled = false;
+  function scheduleRenderCanvas() {
+    if (renderScheduled) return;
+    renderScheduled = true;
+    requestAnimationFrame(function() { renderScheduled = false; renderCanvas(); });
+  }
+
+  function renderCanvas() {
+    if (!scene) return;
+    computeLayout();
+    canvasHintEl.style.display = threads.some(function(t) { return t.canvasNodes.length > 0; }) ? 'none' : '';
+    if (activeThread !== lastFocusThread) { lastFocusThread = activeThread; focusCameraOnActive(); }
+
+    scene.traverse(function(obj) {
+      if (!obj.isMesh) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach(function(m) { if (m.map) m.map.dispose(); m.dispose(); });
+      obj.geometry.dispose();
+    });
+    while (scene.children.length) scene.remove(scene.children[0]);
+
+    // Edges: parent center-right → child center-left (thick colored quads)
+    for (const t of threads) {
+      if (!t.parentThread || t._mapX === undefined || t.parentThread._mapX === undefined) continue;
+      const p = t.parentThread;
+      addEdgeMesh(scene,
+        p._mapX + TNODE_W, -(p._mapY + TNODE_H / 2),
+        t._mapX,           -(t._mapY + TNODE_H / 2),
+        getEdgeColor(t));
+    }
+
+    // One rounded-rect node per thread
+    for (const t of threads) {
+      if (t._mapX === undefined) continue;
+      const isActive = t === activeThread;
+      const isSplit = t === splitThread;
+      const tex = makeThreadTex(getThreadTitle(t), isActive, isSplit);
+      const sideClr = isActive ? 0x0c0a2a : (isSplit ? 0x0a1a0a : 0x060a12);
+      const sideMat = () => new THREE.MeshLambertMaterial({ color: sideClr });
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(TNODE_W, TNODE_H, 8),
+        [sideMat(), sideMat(), sideMat(), sideMat(),
+         new THREE.MeshBasicMaterial({ map: tex, transparent: true }),
+         new THREE.MeshLambertMaterial({ color: 0x040608 })]
+      );
+      mesh.position.set(t._mapX + TNODE_W / 2, -(t._mapY + TNODE_H / 2), 0);
+      mesh.userData = { thread: t, msgEl: null };
+      scene.add(mesh);
+    }
+  }
+
+  // ── Split view ─────────────────────────────────────────────
+  const inputSingleEl = document.getElementById('input-single');
+  const inputSplitEl  = document.getElementById('input-split');
+  const labelLeftEl   = document.getElementById('label-left');
+  const labelRightEl  = document.getElementById('label-right');
+  const queryLeftEl   = document.getElementById('query-left');
+  const queryRightEl  = document.getElementById('query-right');
+  const sendBtnLeft   = document.getElementById('send-btn-left');
+  const sendBtnRight  = document.getElementById('send-btn-right');
+
+  function threadLabel(t) {
+    if (!t) return '—';
+    return t.depth === 0 ? 'Root thread' : `"${(t.previewText||'Branch').slice(0,30)}"`;
+  }
+
+  function setSplitThread(thread) {
+    if (thread === activeThread) return;
+    if (thread === splitThread) { clearSplit(); return; }
+    if (splitThread) splitThread.panelEl.classList.remove('split-right');
+    splitThread = thread;
+    activeThread.panelEl.classList.remove('active');
+    activeThread.panelEl.classList.add('split-left');
+    splitThread.panelEl.classList.add('split-right');
+    closeSplitBtn.style.display = '';
+    // Switch to split inputs
+    inputSingleEl.style.display = 'none';
+    inputSplitEl.classList.add('active');
+    labelLeftEl.textContent = threadLabel(activeThread);
+    labelRightEl.textContent = threadLabel(splitThread);
+    queryLeftEl.value = ''; queryRightEl.value = '';
+    autoResize(queryLeftEl); autoResize(queryRightEl);
+    updatePanelTitle();
+    scheduleRenderCanvas();
+    queryLeftEl.focus();
+  }
+
+  function clearSplit() {
+    if (!splitThread) return;
+    splitThread.panelEl.classList.remove('split-right');
+    activeThread?.panelEl.classList.remove('split-left');
+    activeThread?.panelEl.classList.add('active');
+    splitThread = null;
+    closeSplitBtn.style.display = 'none';
+    // Switch back to single input
+    inputSplitEl.classList.remove('active');
+    inputSingleEl.style.display = '';
+    updatePanelTitle();
+    scheduleRenderCanvas();
+    queryEl.focus();
+  }
+
+  closeSplitBtn.addEventListener('click', clearSplit);
+
+  function updatePanelTitle() {
+    if (splitThread) {
+      const at = activeThread?.depth===0 ? 'Root' : `Branch`;
+      const st = splitThread?.depth===0 ? 'Root' : `Branch`;
+      panelTitleEl.textContent = `Split: ${at} ← active · ${st} → pinned`;
+    } else {
+      panelTitleEl.textContent = activeThread?.depth===0 ? 'Root thread'
+        : `Branch: "${activeThread?.summary || (activeThread?.previewText||'').slice(0,50)}"`;
+    }
+  }
+
+  // ── Thread management ──────────────────────────────────────
+  function createThread(parentThread, baseMessages, branchAfterNodeId, previewText) {
+    const id = `t${threadCounter++}`;
+    const depth = parentThread ? parentThread.depth + 1 : 0;
+    const panelEl = buildPanelEl(id, parentThread, baseMessages);
+    panelContentEl.appendChild(panelEl);
+    const thread = { id, depth, parentThread, branchAfterNodeId, previewText, summary: null, allMessages:[...baseMessages], canvasNodes:[], panelEl };
+    threads.push(thread);
+    return thread;
+  }
+
+  function buildPanelEl(id, parentThread, baseMessages) {
+    const panelEl = document.createElement('div');
+    panelEl.className = 'thread-panel';
+    panelEl.dataset.threadId = id;
+    if (parentThread && baseMessages.length) {
+      const baseDiv = document.createElement('div');
+      baseDiv.className = 'base-context';
+      baseMessages.forEach(msg => baseDiv.appendChild(makeMsgEl(msg.role, msg.content)));
+      panelEl.appendChild(baseDiv);
+      const divEl = document.createElement('div');
+      divEl.className = 'branch-divider';
+      divEl.textContent = '⎇ branch';
+      panelEl.appendChild(divEl);
+    } else if (!parentThread) {
+      const es = document.createElement('div');
+      es.className = 'empty-state';
+      es.innerHTML = '<p>Start a conversation below</p>';
+      panelEl.appendChild(es);
+    }
+    return panelEl;
+  }
+
+  function makeMsgEl(role, content) {
+    const div = document.createElement('div');
+    div.className = `message ${role}`;
+    div.innerHTML = `<div class="message-label">${role==='user'?'You':'Claude'}</div>`;
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = renderMarkdown(content);
+    div.appendChild(bubble);
+    return div;
+  }
+
+  function makeMetaRow(thread, snapshot, nodeId, capturedText, usageText) {
+    const meta = document.createElement('div');
+    meta.className = 'meta-row';
+    if (usageText) {
+      const tag = document.createElement('span');
+      tag.className = 'usage-tag'; tag.textContent = usageText;
+      meta.appendChild(tag);
+    }
+    const dlBtn = document.createElement('button');
+    dlBtn.className = 'dl-btn'; dlBtn.textContent = '↓ context';
+    dlBtn.onclick = () => {
+      const blob = new Blob([JSON.stringify({model:'claude-opus-4-6',messages:snapshot},null,2)],{type:'application/json'});
+      const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`context-${Date.now()}.json`; a.click(); URL.revokeObjectURL(a.href);
+    };
+    meta.appendChild(dlBtn);
+    const branchBtn = document.createElement('button');
+    branchBtn.className = 'branch-btn'; branchBtn.textContent = '⎇ branch';
+    branchBtn.onclick = () => activateBranch(thread, snapshot, nodeId, capturedText);
+    meta.appendChild(branchBtn);
+    return meta;
+  }
+
+  function setActiveThread(thread, scrollToEl) {
+    if (activeThread && !splitThread) activeThread.panelEl.classList.remove('active');
+    if (activeThread && splitThread) activeThread.panelEl.classList.remove('split-left');
+    activeThread = thread;
+    if (splitThread && splitThread !== thread) {
+      thread.panelEl.classList.add('split-left');
+    } else {
+      if (splitThread === thread) clearSplit();
+      thread.panelEl.classList.add('active');
+    }
+    updatePanelTitle();
+    if (scrollToEl) {
+      setTimeout(() => scrollToEl.scrollIntoView({behavior:'smooth',block:'center'}), 50);
+    } else {
+      thread.panelEl.scrollTo({top:thread.panelEl.scrollHeight,behavior:'smooth'});
+    }
+    scheduleRenderCanvas();
+  }
+
+  function addCanvasNode(thread, role, content, msgEl, overrideId) {
+    const id = overrideId ?? `n${nodeCounter++}`;
+    const node = { id, role, content, thread, msgEl, streaming:false };
+    thread.canvasNodes.push(node);
+    scheduleRenderCanvas();
+    return node;
+  }
+
+  // ── Branch ─────────────────────────────────────────────────
+  function activateBranch(sourceThread, snapshot, branchAfterNodeId, previewText) {
+    if (splitThread) clearSplit(); // exit split mode so branch banner is visible
+    branchPending = { sourceThread, snapshot, branchAfterNodeId, previewText };
+    branchBannerEl.style.display = 'flex';
+    branchPreviewEl.textContent = '"' + (previewText||'').slice(0,80) + ((previewText||'').length>80?'…':'') + '"';
+    queryEl.classList.add('branch-mode');
+    queryEl.focus();
+  }
+
+  function clearBranchPending() {
+    branchPending = null;
+    branchBannerEl.style.display = 'none';
+    branchPreviewEl.textContent = '';
+    queryEl.classList.remove('branch-mode');
+  }
+
+  document.getElementById('cancel-branch').addEventListener('click', clearBranchPending);
+
+  // ── Panel helpers ──────────────────────────────────────────
+  function scrollPanelToBottom(t) { t.panelEl.scrollTo({top:t.panelEl.scrollHeight,behavior:'smooth'}); }
+  function hideEmptyState(t) { t.panelEl.querySelector('.empty-state')?.remove(); }
+
+  function addUserMessage(thread, text) {
+    hideEmptyState(thread);
+    const div = makeMsgEl('user', text);
+    thread.panelEl.appendChild(div);
+    const node = addCanvasNode(thread, 'user', text, div);
+    scrollPanelToBottom(thread);
+    return { div, node };
+  }
+
+  function createAssistantMessage(thread) {
+    hideEmptyState(thread);
+    const wrapper = document.createElement('div');
+    wrapper.className = 'message assistant';
+    wrapper.innerHTML = '<div class="message-label">Claude</div>';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = '<span class="cursor"></span>';
+    wrapper.appendChild(bubble);
+    thread.panelEl.appendChild(wrapper);
+    const node = addCanvasNode(thread, 'assistant', '…', wrapper);
+    node.streaming = true;
+    scrollPanelToBottom(thread);
+    return { wrapper, bubble, node };
+  }
+
+  // ── Notebook persistence ───────────────────────────────────
+  const notebooksListEl = document.getElementById('notebooks-list');
+
+  function sessionName() {
+    const root = threads.find(t => t.depth === 0);
+    const first = root?.allMessages.find(m => m.role === 'user');
+    return first ? first.content.replace(/\n/g, ' ').trim().slice(0, 60) : 'Untitled';
+  }
+
+  function buildSessionData() {
+    if (!threads.length || !threads.some(t => t.canvasNodes.length)) return null;
+    return {
+      digresser: 1,
+      filename: currentSessionFilename || undefined,
+      name: sessionName(),
+      threadCounter, nodeCounter,
+      activeThreadId: activeThread?.id ?? null,
+      threads: threads.map(t => ({
+        id: t.id,
+        depth: t.depth,
+        parentThreadId: t.parentThread?.id ?? null,
+        branchAfterNodeId: t.branchAfterNodeId ?? null,
+        previewText: t.previewText ?? null,
+        summary: t.summary ?? null,
+        allMessages: t.allMessages.map(m => ({role:m.role, content:m.content})),
+        ownStartIndex: t.allMessages.length - t.canvasNodes.length,
+        canvasNodeIds: t.canvasNodes.map(n => n.id),
+      }))
+    };
+  }
+
+  let _autoSaveTimer = null;
+  function autoSave() {
+    clearTimeout(_autoSaveTimer);
+    _autoSaveTimer = setTimeout(async function() {
+      const data = buildSessionData();
+      if (!data) return;
+      try {
+        const res = await fetch('/sessions', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(data),
+        });
+        const json = await res.json();
+        currentSessionFilename = json.filename;
+        loadNotebooks();
+      } catch(e) { /* silently fail */ }
+    }, 350);
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso), now = new Date();
+    if (d.toDateString() === now.toDateString())
+      return d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    return d.toLocaleDateString([], {month:'short', day:'numeric'});
+  }
+
+  async function loadNotebooks() {
+    try {
+      const sessions = await fetch('/sessions').then(r => r.json());
+      notebooksListEl.innerHTML = '';
+      if (!sessions.length) {
+        notebooksListEl.innerHTML = '<div class="empty-notebooks">No saved notebooks yet</div>';
+        return;
+      }
+      for (const s of sessions) {
+        const item = document.createElement('div');
+        item.className = 'notebook-item' + (s.filename === currentSessionFilename ? ' current' : '');
+        item.innerHTML = `
+          <div class="notebook-dot"></div>
+          <div class="notebook-info">
+            <div class="notebook-name">${s.name || 'Untitled'}</div>
+            <div class="notebook-meta">${s.threadCount} thread${s.threadCount!==1?'s':''} · ${formatDate(s.updatedAt)}</div>
+          </div>
+          <button class="notebook-del" title="Delete">×</button>`;
+        item.querySelector('.notebook-info').addEventListener('click', async () => {
+          if (isStreaming) return;
+          try {
+            const data = await fetch(`/sessions/${s.filename}`).then(r => r.json());
+            currentSessionFilename = s.filename;
+            loadSession(data);
+            loadNotebooks();
+          } catch(e) { alert('Failed to load session.'); }
+        });
+        item.querySelector('.notebook-del').addEventListener('click', async (e) => {
+          e.stopPropagation();
+          if (!confirm(`Delete "${s.name || 'Untitled'}"?`)) return;
+          await fetch(`/sessions/${s.filename}`, {method:'DELETE'});
+          if (s.filename === currentSessionFilename) currentSessionFilename = null;
+          loadNotebooks();
+        });
+        notebooksListEl.appendChild(item);
+      }
+    } catch(e) {
+      notebooksListEl.innerHTML = '<div class="empty-notebooks">Could not load notebooks</div>';
+    }
+  }
+
+  // ── Export / Import ────────────────────────────────────────
+  document.getElementById('save-btn').addEventListener('click', async () => {
+    const data = buildSessionData();
+    if (!data) { alert('Nothing to save yet.'); return; }
+    // Download as file (export/backup)
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `digresser-${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  document.getElementById('load-btn').addEventListener('click', () => {
+    document.getElementById('file-input').click();
+  });
+
+  document.getElementById('file-input').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    e.target.value = '';
+    try {
+      const data = JSON.parse(await file.text());
+      if (data.digresser !== 1) { alert('Not a valid Digresser session file.'); return; }
+      loadSession(data);
+    } catch(err) {
+      alert('Failed to load: ' + err.message);
+    }
+  });
+
+  function loadSession(data) {
+    currentSessionFilename = data.filename || null;
+    // Clear
+    threads.forEach(t => t.panelEl.remove());
+    threads = [];
+    clearBranchPending();
+    clearSplit();
+    canvasHintEl.style.display = '';
+
+    threadCounter = data.threadCounter;
+    nodeCounter   = data.nodeCounter;
+
+    const threadMap = new Map();
+
+    for (const td of data.threads) {
+      const parentThread = td.parentThreadId ? threadMap.get(td.parentThreadId) : null;
+      const baseMessages = td.allMessages.slice(0, td.ownStartIndex);
+      const ownMessages  = td.allMessages.slice(td.ownStartIndex);
+
+      const panelEl = buildPanelEl(td.id, parentThread, baseMessages);
+      panelContentEl.appendChild(panelEl);
+
+      const thread = {
+        id: td.id, depth: td.depth, parentThread,
+        branchAfterNodeId: td.branchAfterNodeId,
+        previewText: td.previewText,
+        summary: td.summary ?? null,
+        allMessages: [...td.allMessages],
+        canvasNodes: [], panelEl,
+      };
+      threads.push(thread);
+      threadMap.set(td.id, thread);
+
+      // Reconstruct own messages
+      ownMessages.forEach((msg, i) => {
+        const nodeId = td.canvasNodeIds[i];
+        if (msg.role === 'user') {
+          const div = makeMsgEl('user', msg.content);
+          panelEl.appendChild(div);
+          thread.canvasNodes.push({id:nodeId, role:'user', content:msg.content, thread, msgEl:div, streaming:false});
+        } else {
+          const wrapper = makeMsgEl('assistant', msg.content);
+          panelEl.appendChild(wrapper);
+          const node = {id:nodeId, role:'assistant', content:msg.content, thread, msgEl:wrapper, streaming:false};
+          thread.canvasNodes.push(node);
+          // Restore meta row (snapshot = allMessages up to and including this message)
+          const msgIndex = td.ownStartIndex + i;
+          const snapshot = td.allMessages.slice(0, msgIndex + 1).map(m=>({role:m.role,content:m.content}));
+          wrapper.appendChild(makeMetaRow(thread, snapshot, nodeId, msg.content, null));
+        }
+      });
+    }
+
+    const active = threadMap.get(data.activeThreadId) || threads[0];
+    if (active) setActiveThread(active);
+    renderCanvas();
+    setTimeout(fitView, 100);
+
+    // Backfill summaries for threads loaded without one
+    threads.forEach(function(t) {
+      if (t.summary) return;
+      const firstAssistant = t.canvasNodes.find(function(n) { return n.role === 'assistant'; });
+      if (!firstAssistant) return;
+      fetchSummary(firstAssistant.content).then(function(s) {
+        if (s) { t.summary = s; scheduleRenderCanvas(); }
+      });
+    });
+  }
+
+  // ── Send ───────────────────────────────────────────────────
+  function autoResize(el) { el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,160)+'px'; }
+  queryEl.addEventListener('input', () => autoResize(queryEl));
+  queryLeftEl.addEventListener('input', () => autoResize(queryLeftEl));
+  queryRightEl.addEventListener('input', () => autoResize(queryRightEl));
+
+  function setAllSendBtns(disabled) {
+    sendBtn.disabled = disabled;
+    sendBtnLeft.disabled = disabled;
+    sendBtnRight.disabled = disabled;
+  }
+
+  async function fetchSummary(content) {
+    try {
+      const resp = await fetch('/summarize', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({content}),
+      });
+      if (!resp.ok) { console.error('[summarize] HTTP', resp.status); return null; }
+      const data = await resp.json();
+      console.log('[summarize] got:', data.summary);
+      return data.summary || null;
+    } catch(e) { console.error('[summarize] error:', e); return null; }
+  }
+
+  async function streamToThread(thread, text) {
+    thread.allMessages.push({role:'user', content:text});
+    addUserMessage(thread, text);
+
+    // Show animated dots while waiting for first event
+    const loadingEl = document.createElement('div');
+    loadingEl.className = 'message assistant';
+    loadingEl.innerHTML = '<div class="message-label">Claude</div><div class="bubble"><span class="typing-dots"><span>.</span><span>.</span><span>.</span></span></div>';
+    thread.panelEl.appendChild(loadingEl);
+    scrollPanelToBottom(thread);
+    let loadingRemoved = false;
+    function removeLoading() { if (!loadingRemoved) { loadingEl.remove(); loadingRemoved = true; } }
+
+    let assistantBubble=null, assistantNode=null;
+    let textBuffer='';
+
+    try {
+      const resp = await fetch('/query', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({messages:thread.allMessages}),
+      });
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+
+      while (true) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, {stream:true});
+        const lines = buf.split('\n'); buf = lines.pop();
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const data = JSON.parse(line.slice(6));
+
+          if (data.type === 'text') {
+            if (!assistantBubble) {
+              removeLoading();
+              ({bubble:assistantBubble, node:assistantNode} = createAssistantMessage(thread));
+            }
+            textBuffer += data.text;
+            assistantBubble.innerHTML = renderMarkdown(textBuffer) + '<span class="cursor"></span>';
+            scrollPanelToBottom(thread);
+            if (assistantNode) { assistantNode.content = textBuffer; scheduleRenderCanvas(); }
+          }
+          else if (data.type === 'done') {
+            assistantBubble?.querySelector('.cursor')?.remove();
+            if (assistantNode) { assistantNode.streaming=false; assistantNode.content=textBuffer; renderCanvas(); }
+            thread.allMessages.push({role:'assistant', content:textBuffer});
+            // Summarize the first assistant response in this thread
+            if (!thread.summary && thread.canvasNodes.filter(function(n){return n.role==='assistant';}).length === 1) {
+              fetchSummary(textBuffer).then(function(s) {
+                if (s) { thread.summary = s; updatePanelTitle(); scheduleRenderCanvas(); autoSave(); }
+              });
+            }
+
+            const snapshot = thread.allMessages.map(m=>({role:m.role,content:m.content}));
+            const usageText = data.usage ? `↑${data.usage.input_tokens} ↓${data.usage.output_tokens} tokens` : null;
+            if (assistantBubble && assistantNode) {
+              assistantBubble.parentElement.appendChild(
+                makeMetaRow(thread, snapshot, assistantNode.id, textBuffer, usageText)
+              );
+            }
+            autoSave();
+          }
+        }
+      }
+    } catch(err) {
+      removeLoading();
+      if (assistantBubble) assistantBubble.innerHTML = `<span style="color:#e06c75">Error: ${err.message}</span>`;
+    }
+  }
+
+  async function send() {
+    const text = queryEl.value.trim();
+    if (!text || isStreaming) return;
+
+    isStreaming = true; setAllSendBtns(true);
+    queryEl.value = ''; autoResize(queryEl);
+
+    let thread;
+    if (branchPending) {
+      thread = createThread(branchPending.sourceThread, branchPending.snapshot, branchPending.branchAfterNodeId, branchPending.previewText);
+      clearBranchPending();
+      setActiveThread(thread);
+    } else {
+      thread = activeThread;
+    }
+
+    await streamToThread(thread, text);
+    isStreaming = false; setAllSendBtns(false); queryEl.focus();
+  }
+
+  async function sendLeft() {
+    const text = queryLeftEl.value.trim();
+    if (!text || isStreaming || !activeThread) return;
+    isStreaming = true; setAllSendBtns(true);
+    queryLeftEl.value = ''; autoResize(queryLeftEl);
+    await streamToThread(activeThread, text);
+    isStreaming = false; setAllSendBtns(false); queryLeftEl.focus();
+  }
+
+  async function sendRight() {
+    const text = queryRightEl.value.trim();
+    if (!text || isStreaming || !splitThread) return;
+    isStreaming = true; setAllSendBtns(true);
+    queryRightEl.value = ''; autoResize(queryRightEl);
+    await streamToThread(splitThread, text);
+    isStreaming = false; setAllSendBtns(false); queryRightEl.focus();
+  }
+
+  sendBtn.addEventListener('click', send);
+  sendBtnLeft.addEventListener('click', sendLeft);
+  sendBtnRight.addEventListener('click', sendRight);
+  queryEl.addEventListener('keydown', e => { if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+  queryLeftEl.addEventListener('keydown', e => { if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); sendLeft(); } });
+  queryRightEl.addEventListener('keydown', e => { if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); sendRight(); } });
+
+  document.getElementById('new-btn').addEventListener('click', () => {
+    if (isStreaming) return;
+    threads.forEach(t => t.panelEl.remove());
+    threads=[]; threadCounter=0; nodeCounter=0; currentSessionFilename=null;
+    clearBranchPending(); clearSplit();
+    canvasHintEl.style.display='';
+    const root = createThread(null,[],null,null);
+    setActiveThread(root);
+    loadNotebooks();
+    queryEl.focus();
+  });
+
+  // ── Init ──────────────────────────────────────────────────
+  initThree();
+  const rootThread = createThread(null,[],null,null);
+  setActiveThread(rootThread);
+  loadNotebooks();
+  queryEl.focus();
+</script>
+</body>
+</html>

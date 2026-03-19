@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(claude-api)",
+      "Skill(claude-api:*)",
+      "Bash(curl -sL \"https://registry.npmjs.org/three\")",
+      "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); vers=sorted\\(d[''''versions''''].keys\\(\\)\\); print\\(vers[-5:]\\)\")",
+      "Bash(curl -sL \"https://registry.npmjs.org/three/latest\")",
+      "Bash(node -e \"const d=require\\(''''fs''''\\).readFileSync\\(''''/dev/stdin'''',''''utf8''''\\); const p=JSON.parse\\(d\\); console.log\\(p.version\\)\")",
+      "Bash(python3 -c \":*)",
+      "Bash(node -e \":*)"
+    ]
+  }
+}
