@@ -10,7 +10,7 @@ Was listening to the Pseudodoxology Podcast episode "Antiquarian Sociologies" wh
 
 > "Any given event, situation, historical movement has potentially infinite levels of contextualization.... There's no such thing as a digression--it's just a slippage between levels of context.
 
-This rocks and is totally true; I've never had an entirely linear conversation that I would deem valuable, really I would ban them if I could. For all its value, the LLM can <b><i><u> only </b></i></u> have linear conversations. Sure, you can interrupt an LLM discussion about gradient descent with a question microwave oven design and the output will look just fine, but this both complicates the UI and pollutes the context (explained below). 
+This rocks and is totally true; I've never had an entirely linear conversation that I would deem valuable, really I would ban them if I could. For all its value, the LLM can <b><i> only </b></i> have linear conversations. Sure, you can interrupt an LLM discussion about gradient descent with a question microwave oven design and the output will look just fine, but this both complicates the UI and pollutes the context (explained below). 
 
 ## Objective: Design a LLM UI that supports organized conversational digression while preserving context.  
 
