@@ -782,6 +782,10 @@
     branchBtn.className = 'branch-btn'; branchBtn.textContent = '⎇ branch';
     branchBtn.onclick = () => activateBranch(thread, snapshot, nodeId, capturedText);
     meta.appendChild(branchBtn);
+    const retroBtn = document.createElement('button');
+    retroBtn.className = 'branch-btn'; retroBtn.textContent = '↩ branch prev';
+    retroBtn.onclick = () => retroactiveBranch(thread, nodeId);
+    meta.appendChild(retroBtn);
     return meta;
   }
 
@@ -830,6 +834,70 @@
   }
 
   document.getElementById('cancel-branch').addEventListener('click', clearBranchPending);
+
+  function retroactiveBranch(thread, assistantNodeId) {
+    if (isStreaming) return;
+
+    const nodeIdx = thread.canvasNodes.findIndex(n => n.id === assistantNodeId);
+    if (nodeIdx < 0) return;
+    const userNodeIdx = nodeIdx - 1;
+    if (userNodeIdx < 0) return;
+
+    const ownStartIndex = thread.allMessages.length - thread.canvasNodes.length;
+    const userMsgAllIdx = ownStartIndex + userNodeIdx;
+
+    // Base context for the new branch: everything before this exchange
+    const snapshot = thread.allMessages.slice(0, userMsgAllIdx).map(m => ({role: m.role, content: m.content}));
+
+    // New branch is a sibling if this is the first own exchange, otherwise a child
+    let newParent, newBranchAfterNodeId;
+    if (userNodeIdx === 0) {
+      newParent = thread.parentThread;
+      newBranchAfterNodeId = thread.branchAfterNodeId;
+    } else {
+      newParent = thread;
+      newBranchAfterNodeId = thread.canvasNodes[nodeIdx - 2].id;
+    }
+
+    const movedMessages = thread.allMessages.slice(userMsgAllIdx);
+    const previewText = thread.canvasNodes[userNodeIdx].content;
+
+    const newThread = createThread(newParent, snapshot, newBranchAfterNodeId, previewText);
+
+    for (let i = 0; i < movedMessages.length; i++) {
+      const msg = movedMessages[i];
+      newThread.allMessages.push({role: msg.role, content: msg.content});
+      if (msg.role === 'user') {
+        const div = makeMsgEl('user', msg.content);
+        newThread.panelEl.appendChild(div);
+        addCanvasNode(newThread, 'user', msg.content, div);
+      } else {
+        const wrapper = makeMsgEl('assistant', msg.content);
+        newThread.panelEl.appendChild(wrapper);
+        const newNode = addCanvasNode(newThread, 'assistant', msg.content, wrapper);
+        const msgSnapshot = newThread.allMessages.map(m => ({role: m.role, content: m.content}));
+        wrapper.appendChild(makeMetaRow(newThread, msgSnapshot, newNode.id, msg.content, null));
+      }
+    }
+
+    // Truncate current thread
+    thread.allMessages = thread.allMessages.slice(0, userMsgAllIdx);
+    const removed = thread.canvasNodes.splice(userNodeIdx);
+    removed.forEach(n => { if (n.msgEl) n.msgEl.remove(); });
+
+    if (!newThread.summary) {
+      const firstA = newThread.canvasNodes.find(n => n.role === 'assistant');
+      if (firstA) {
+        fetchSummary(firstA.content).then(s => {
+          if (s) { newThread.summary = s; updatePanelTitle(); scheduleRenderCanvas(); autoSave(); }
+        });
+      }
+    }
+
+    setActiveThread(newThread);
+    scheduleRenderCanvas();
+    autoSave();
+  }
 
   // ── Panel helpers ──────────────────────────────────────────
   function scrollPanelToBottom(t) { t.panelEl.scrollTo({top:t.panelEl.scrollHeight,behavior:'smooth'}); }
