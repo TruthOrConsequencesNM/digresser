@@ -6,9 +6,13 @@ An LLM UI built to prevent context degradation through branching
 
 ## Motivation
 
-Was listening to the Pseudodoxology Podcast episode "Antiquarian Sociologies" when--around the 1hr 17min mark I heard Ed say something along these lines:
+Was listening to the Pseudodoxology Podcast episode "Antiquarian Sociologies" when--around the 1hr 17min mark--I heard Ed say something along these lines:
 
 > "Any given event, situation, historical movement has potentially infinite levels of contextualization.... There's no such thing as a digression--it's just a slippage between levels of context.
+
+This rocks and is totally true; I've never had an entirely linear conversation that I would deem valuable, really I would ban them if I could. For all its value, the LLM can <b><i> only </b></i> have these linear conversations. Sure, you can interrupt an LLM discussion about gradient descent with a question microwave oven design and the output will look just fine, but this both complicates the UI and pollutes the context (explained below). 
+
+## Objective: Design a LLM UI that supports organized conversational digression while preserving context.  
 
 Professionally, I think people prefer concision. I could take an hour explaining why I chose X approach for Y problem, but you don't have time for that. The opposite approach is preferred in academia: "yes give me as much context as possible."
 
