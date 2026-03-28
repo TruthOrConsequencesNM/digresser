@@ -39,6 +39,7 @@ def _session_path(filename: str) -> Path:
 
 class QueryRequest(BaseModel):
     messages: list[dict]
+    system: str | None = None
 
 
 class SummarizeRequest(BaseModel):
@@ -67,11 +68,10 @@ async def root():
 @app.post("/query")
 async def query(request: QueryRequest):
     def generate():
-        with client.messages.stream(
-            model="claude-opus-4-6",
-            max_tokens=8096,
-            messages=request.messages,
-        ) as stream:
+        kwargs = dict(model="claude-opus-4-6", max_tokens=8096, messages=request.messages)
+        if request.system:
+            kwargs["system"] = request.system
+        with client.messages.stream(**kwargs) as stream:
             for event in stream:
                 if event.type == "content_block_start":
                     block = event.content_block
