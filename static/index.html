@@ -46,9 +46,7 @@
     /* BL – Map */
     #bl { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; position: relative; }
     #canvas-wrap { flex: 1; position: relative; overflow: hidden; min-height: 0; background: #e4dfd4; }
-    #canvas-hint { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; color: var(--text-dim); pointer-events: none; opacity: 0.3; z-index: 2; }
-    #canvas-hint .logo { font-size: 28px; color: var(--accent); display: block; margin-bottom: 6px; }
-    #canvas-hint p { font-size: 11px; }
+
     #zoom-controls { position: absolute; bottom: 10px; right: 10px; display: flex; flex-direction: column; gap: 3px; z-index: 2; }
     #zoom-controls button { width: 24px; height: 24px; background: var(--surface); border: 1px solid var(--border); color: var(--text-dim); cursor: pointer; border-radius: 4px; font-size: 13px; transition: color 0.15s, border-color 0.15s; }
     #zoom-controls button:hover { color: var(--text); border-color: var(--text-mid); }
@@ -200,10 +198,7 @@
       <span class="quad-title">Map</span>
     </div>
     <div id="canvas-wrap">
-      <div id="canvas-hint">
-        <span class="logo">◈</span>
-        <p>Tree appears here</p>
-      </div>
+
       <div id="zoom-controls">
         <button id="zoom-in-btn">+</button>
         <button id="zoom-fit-btn">⊡</button>
@@ -314,7 +309,7 @@
   const sendBtn         = document.getElementById('send-btn');
   const branchBannerEl  = document.getElementById('branch-banner');
   const branchPreviewEl = document.getElementById('branch-preview');
-  const canvasHintEl    = document.getElementById('canvas-hint');
+
   const closeSplitBtn   = document.getElementById('close-split-btn');
   const stickyPromptEl  = document.getElementById('sticky-prompt');
   const stickyPromptText = document.getElementById('sticky-prompt-text');
@@ -386,7 +381,10 @@
     h = h.replace(/^\s*[-*+] (.+)$/gm, '<li>$1</li>'); h = h.replace(/(<li>[\s\S]+?<\/li>)/g, '<ul>$1</ul>'); h = h.replace(/<\/ul>\s*<ul>/g, '');
     h = h.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank">$1</a>');
     h = h.replace(/\n\n+/g, '</p><p>'); h = h.replace(/([^>])\n([^<])/g, '$1<br>$2');
-    return `<p>${h}</p>`;
+    // Sanitize: strip any <style>/<script> tags injected by raw LLM HTML during streaming
+    const _doc = new DOMParser().parseFromString(`<p>${h}</p>`, 'text/html');
+    _doc.querySelectorAll('style, script').forEach(el => el.remove());
+    return _doc.body.innerHTML;
   }
 
   // ── Code runner ────────────────────────────────────────────────
@@ -564,7 +562,7 @@
     document.getElementById('zoom-out-btn').onclick = function() { camTZ = Math.min(2500, camTZ * 1.4); };
     document.getElementById('zoom-fit-btn').onclick = fitView;
 
-    canvasHintEl.style.zIndex = '2';
+
     animateThree();
   }
 
@@ -668,7 +666,6 @@
   function renderCanvas() {
     if (!scene) return;
     computeLayout();
-    canvasHintEl.style.display = threads.some(function(t) { return t.canvasNodes.length > 0; }) ? 'none' : '';
     if (activeThread !== lastFocusThread) { lastFocusThread = activeThread; focusCameraOnActive(); }
 
     scene.traverse(function(obj) {
@@ -1232,7 +1229,6 @@
     threads = [];
     clearBranchPending();
     clearSplit();
-    canvasHintEl.style.display = '';
 
     threadCounter = data.threadCounter;
     nodeCounter   = data.nodeCounter;
@@ -1507,7 +1503,6 @@
     threads.forEach(t => t.panelEl.remove());
     threads=[]; threadCounter=0; nodeCounter=0; currentSessionFilename=null;
     clearBranchPending(); clearSplit();
-    canvasHintEl.style.display='';
     const root = createThread(null,[],null,null);
     setActiveThread(root);
     loadNotebooks();

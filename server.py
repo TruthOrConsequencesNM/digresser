@@ -65,12 +65,27 @@ async def root():
     return (STATIC_DIR / "index.html").read_text(encoding="utf-8")
 
 
+_SYSTEM_BASE = (
+    "You are running inside Digresser, a branching LLM interface. "
+    "The interface supports interactive code execution: any ```html, ```javascript, or ```js "
+    "code block you produce will display a ▶ Run button that executes the code in a sandboxed "
+    "iframe directly in the browser. "
+    "When the user asks you to draw, visualize, animate, or render anything — including Three.js "
+    "scenes, charts, simulations, or interactive demos — always generate a self-contained ```html "
+    "code block. Include all dependencies via CDN (e.g. three.js from unpkg or cdnjs), inline all "
+    "JavaScript, and make it runnable with a single click. Never tell the user to save the file or "
+    "open it separately; it will run right here."
+)
+
+
 @app.post("/query")
 async def query(request: QueryRequest):
     def generate():
         kwargs = dict(model="claude-opus-4-6", max_tokens=8096, messages=request.messages)
+        combined_system = _SYSTEM_BASE
         if request.system:
-            kwargs["system"] = request.system
+            combined_system = _SYSTEM_BASE + "\n\n" + request.system
+        kwargs["system"] = combined_system
         with client.messages.stream(**kwargs) as stream:
             for event in stream:
                 if event.type == "content_block_start":
