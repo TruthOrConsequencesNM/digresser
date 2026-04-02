@@ -1,0 +1,95 @@
+{
+  "name": "digresser",
+  "displayName": "Digresser",
+  "description": "Branching AI conversations inside VSCode",
+  "version": "0.0.1",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other"],
+  "activationEvents": [],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "digresser.open",
+        "title": "Open Digresser",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "digresser.newNotebook",
+        "title": "New Notebook",
+        "icon": "$(add)"
+      },
+      {
+        "command": "digresser.deleteNotebook",
+        "title": "Delete Notebook",
+        "icon": "$(trash)"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "digresser-container",
+          "title": "Digresser",
+          "icon": "$(comment-discussion)"
+        }
+      ]
+    },
+    "views": {
+      "digresser-container": [
+        {
+          "type": "webview",
+          "id": "digresser.chatView",
+          "name": "Chat"
+        },
+        {
+          "id": "digresser.notebooks",
+          "name": "Notebooks"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "digresser.newNotebook",
+          "when": "view == digresser.notebooks",
+          "group": "navigation"
+        },
+        {
+          "command": "digresser.open",
+          "when": "view == digresser.notebooks",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "digresser.deleteNotebook",
+          "when": "view == digresser.notebooks && viewItem == notebook",
+          "group": "inline"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Digresser",
+      "properties": {
+        "digresser.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "Anthropic API key (alternatively set ANTHROPIC_API_KEY environment variable)"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.32.0"
+  }
+}
