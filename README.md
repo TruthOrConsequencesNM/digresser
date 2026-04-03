@@ -8,7 +8,7 @@ An LLM UI built to prevent context degradation through branching
 
 Was listening to the Pseudodoxology Podcast episode "Antiquarian Sociologies" when--around the 1hr 17min mark--I heard Ed say something along these lines:
 
-> "Any given event, situation, historical movement has potentially infinite levels of contextualization.... There's no such thing as a digression--it's just a slippage between levels of context.
+> "Any given event, situation, historical movement has potentially infinite levels of contextualization... There's no such thing as a digression--it's just a slippage between levels of context.
 
 This rocks and is totally true; I've never had an entirely linear conversation that I would deem valuable, really I would ban them if I could. For all its value, the LLM can <b><i> only </b></i> have these linear conversations. Sure, you can interrupt an LLM discussion about gradient descent with a question microwave oven design and the output will look just fine, but this both complicates the UI and pollutes the context (explained below). 
 
@@ -27,7 +27,7 @@ Bear with me for a sec, because I am sure you're thinking "what is stopping me f
 And here's the rub:
 - The LLM answers normally. So you have five LLM responses: 4 related to carburetor vs fuel injector engine design, and 1 related to the influences of the inventor. You can return to the former or continue with the latter (or ask literally anything else), but there are two major drawbacks: context pollution and hierarchical disorganization.
 
-Context pollution is bad, it leads to performance drops and hallucinations. Hierarchical disorganization is more of a sociological shortcoming, but if we were to map this conversation, it would be tree-like not linear (which is how LLMs natively present it).
+Context pollution is bad, it leads to performance drops and hallucinations. Hierarchical disorganization is more of a sociological shortcoming, but if we were to map this conversation, it would be <b><i> tree-like </b></i>not linear (which is how LLMs natively present it).
 
 ---
 
