@@ -27,7 +27,7 @@ Bear with me for a sec, because I am sure you're thinking "what is stopping me f
 And here's the rub:
 - The LLM answers normally. So you have five LLM responses: 4 related to carburetor vs fuel injector engine design, and 1 related to the influences of the inventor. You can return to the former or continue with the latter (or ask literally anything else), but there are two major drawbacks: context pollution and hierarchical disorganization.
 
-Context pollution is problematic, encouraging performance drops and hallucinations. Hierarchical disorganization is more a sociological shortcoming, but if we were to map this conversation, it would tree-like not linear (which is how LLMs natively present it).
+Context pollution is bad, it leads to performance drops and hallucinations. Hierarchical disorganization is more of a sociological shortcoming, but if we were to map this conversation, it would be tree-like not linear (which is how LLMs natively present it).
 
 ---
 
