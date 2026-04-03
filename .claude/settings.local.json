@@ -8,7 +8,13 @@
       "Bash(curl -sL \"https://registry.npmjs.org/three/latest\")",
       "Bash(node -e \"const d=require\\(''''fs''''\\).readFileSync\\(''''/dev/stdin'''',''''utf8''''\\); const p=JSON.parse\\(d\\); console.log\\(p.version\\)\")",
       "Bash(python3 -c \":*)",
-      "Bash(node -e \":*)"
+      "Bash(node -e \":*)",
+      "Read(//c/Users/danjp/anaconda3/Scripts/**)",
+      "Read(//c/Program Files/nodejs/**)",
+      "Bash(\"/c/Program Files/nodejs/node.exe\" -e \":*)",
+      "Bash(\"/c/Program Files/nodejs/npm.cmd\" run compile)",
+      "Bash(\"/c/Program Files/nodejs/npx.cmd\" tsc -p ./)",
+      "Bash(PATH=\"/c/Program Files/nodejs:$PATH\" npx tsc -p ./)"
     ]
   }
 }

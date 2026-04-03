@@ -1,12 +1,14 @@
 import * as vscode from 'vscode';
-import { DigresserPanel } from './DigresserPanel';
+import { DigresserPanel, MapProvider } from './DigresserPanel';
 import { NotebookProvider, NotebookItem } from './NotebookProvider';
 
 export function activate(context: vscode.ExtensionContext) {
   const provider = new DigresserPanel(context);
+  const mapProvider = new MapProvider(context);
   const notebookProvider = new NotebookProvider(context);
 
   DigresserPanel.onSessionsChanged = () => notebookProvider.refresh();
+  provider.setMapProvider(mapProvider);
 
   const treeView = vscode.window.createTreeView('digresser.notebooks', {
     treeDataProvider: notebookProvider,
@@ -17,6 +19,10 @@ export function activate(context: vscode.ExtensionContext) {
     treeView,
 
     vscode.window.registerWebviewViewProvider(DigresserPanel.viewType, provider, {
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
+
+    vscode.window.registerWebviewViewProvider(MapProvider.viewType, mapProvider, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
 

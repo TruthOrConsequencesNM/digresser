@@ -48,6 +48,11 @@
     #panel-content::after { content: ''; display: table; clear: both; }
     .thread-panel::-webkit-scrollbar { width: 5px; }
     .thread-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* Split mode: each panel scrolls independently */
+    body.is-split #panel-content { display: flex; flex-direction: row; overflow: hidden; position: relative; }
+    body.is-split .thread-panel.split-left,
+    body.is-split .thread-panel.split-right { float: none; flex: 1; overflow-y: auto; height: 100%; }
     .base-context { opacity: 0.35; pointer-events: none; display: flex; flex-direction: column; gap: 22px; width: 100%; max-width: 640px; }
     .branch-divider { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--branch-color); flex-shrink: 0; width: 100%; max-width: 640px; }
     .branch-divider::before, .branch-divider::after { content: ''; flex: 1; height: 1px; background: rgba(93,184,93,0.2); }
@@ -152,7 +157,6 @@
   <span id="workspace-badge" style="display:none; font-size:10px; color:var(--text-dim); border:1px solid var(--border); border-radius:3px; padding:1px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:120px;" title="Open workspace"></span>
   <div id="header-btns">
     <button class="quad-btn" id="new-btn" title="New notebook">+</button>
-    <button class="quad-btn" id="map-btn" title="Open map">map</button>
     <button class="quad-btn" id="save-btn" title="Export to file">save</button>
     <button class="quad-btn" id="load-btn" title="Import from file">load</button>
     <button class="quad-btn" id="instr-btn" title="Set instruction prompt">instr</button>
@@ -274,7 +278,7 @@
       const t = threads.find(x => x.id === msg.threadId);
       if (t) {
         if (msg.split) setSplitThread(t);
-        else { clearSplit(); setActiveThread(t); }
+        else setActiveThread(t);
       }
       return;
     }
@@ -358,11 +362,6 @@
     vscode.postMessage({ type: 'map-state', ...buildMapState() });
   }
 
-  document.getElementById('map-btn').addEventListener('click', () => {
-    vscode.postMessage({ type: 'open-map' });
-    // Send current state immediately after opening
-    setTimeout(emitMapState, 200);
-  });
 
   // ── Markdown ───────────────────────────────────────────────
   function renderMarkdown(text) {
@@ -472,6 +471,14 @@
     return t.depth === 0 ? 'Root thread' : `"${(t.previewText||'Branch').slice(0,30)}"`;
   }
 
+  function updateSplitContentHeight() {
+    const headerH = document.getElementById('panel-header').offsetHeight;
+    const promptH = document.getElementById('sticky-prompt').offsetHeight;
+    const inputH  = document.getElementById('input-area').offsetHeight;
+    const h = window.innerHeight - headerH - promptH - inputH;
+    panelContentEl.style.height = Math.max(0, h) + 'px';
+  }
+
   function setSplitThread(thread) {
     if (thread === activeThread) return;
     if (thread === splitThread) { clearSplit(); return; }
@@ -480,6 +487,7 @@
     activeThread.panelEl.classList.remove('active');
     activeThread.panelEl.classList.add('split-left');
     splitThread.panelEl.classList.add('split-right');
+    document.body.classList.add('is-split');
     closeSplitBtn.style.display = '';
     inputSingleEl.style.display = 'none';
     inputSplitEl.classList.add('active');
@@ -488,6 +496,7 @@
     queryLeftEl.value = ''; queryRightEl.value = '';
     autoResize(queryLeftEl); autoResize(queryRightEl);
     updatePanelTitle();
+    updateSplitContentHeight();
     queryLeftEl.focus();
   }
 
@@ -497,6 +506,8 @@
     activeThread?.panelEl.classList.remove('split-left');
     activeThread?.panelEl.classList.add('active');
     splitThread = null;
+    document.body.classList.remove('is-split');
+    panelContentEl.style.height = '';
     closeSplitBtn.style.display = 'none';
     inputSplitEl.classList.remove('active');
     inputSingleEl.style.display = '';
@@ -505,6 +516,7 @@
   }
 
   closeSplitBtn.addEventListener('click', clearSplit);
+  window.addEventListener('resize', () => { if (document.body.classList.contains('is-split')) updateSplitContentHeight(); });
 
   function updateUndoBtn() {
     const msgs = activeThread?.allMessages || [];
@@ -638,14 +650,21 @@
     updatePanelTitle();
     updateRevertBtn();
     updateUndoBtn();
+    emitMapState();
     if (scrollToEl) {
       setTimeout(() => scrollToEl.scrollIntoView({behavior:'smooth',block:'center'}), 50);
     } else {
-      setTimeout(() => thread.panelEl.scrollTo({top:thread.panelEl.scrollHeight,behavior:'smooth'}), 50);
+      setTimeout(() => scrollPanelToBottom(thread), 50);
     }
   }
 
-  function scrollPanelToBottom(t) { window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'}); }
+  function scrollPanelToBottom(t) {
+    if (document.body.classList.contains('is-split')) {
+      t.panelEl.scrollTo({top: t.panelEl.scrollHeight, behavior: 'smooth'});
+    } else {
+      window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'});
+    }
+  }
   function hideEmptyState(t) { t.panelEl.querySelector('.empty-state')?.remove(); }
 
   function addUserMessage(thread, content) {
@@ -939,7 +958,10 @@
       });
     }
 
-    threads.forEach(t => updateExtractVisibility(t));
+    threads.forEach(t => {
+      updateExtractVisibility(t);
+      if (t.canvasNodes.length) hideEmptyState(t);
+    });
 
     const active = threadMap.get(data.activeThreadId) || threads[0];
     if (active) setActiveThread(active);
@@ -949,10 +971,11 @@
       const firstAssistant = t.canvasNodes.find(function(n) { return n.role === 'assistant'; });
       if (!firstAssistant) return;
       fetchSummary(firstAssistant.content).then(function(s) {
-        if (s) { t.summary = s; autoSave(); }
+        if (s) { t.summary = s; emitMapState(); autoSave(); }
       });
     });
 
+    emitMapState();
     autoSave();
   }
 
