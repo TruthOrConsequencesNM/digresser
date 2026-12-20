@@ -18,7 +18,7 @@ Professionally, I think people prefer concision. I could take an hour explaining
 
 Like in the professional world, conversations with LLMs can vary in this concision preference. But unlike the professional world, an LLM dialogue can continue at any time and--usually--at low cost. This affordability encourages me--and I'm hoping others--to ask more follow-ups; follow-ups that would be deemed too tangential in person!
 
-Bear with me for a sec, because I am sure you're thinking "what is stopping me from asking follow-ups to LLMs right now?" And you'd be right! However, there's no clean way to ask such follow-ups. A LLM chat cannot cleanly digress from the main prompt to inquire about a tangential topic. An example:
+Maybe you're thinking "what is stopping me from asking follow-ups to LLMs right now?" And you'd be right! However, there's no clean way to ask such follow-ups. A LLM chat cannot cleanly digress from the main prompt to inquire about a tangential topic. An example:
 
 - Say you begin an LLM conversation interested in carburetor vs. fuel injection engine design.
 - 4 prompts into the conversation, the LLM mentions the origins of the fuel injection engine and how it's progenitor--John B. Fuel Injector--was a hobbyist, not a professional mechanic.
