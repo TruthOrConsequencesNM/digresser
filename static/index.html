@@ -25,6 +25,17 @@
     .quad-title .brand { color: var(--accent); }
     .quad-btn { background: none; border: 1px solid var(--border); border-radius: 3px; color: var(--text-dim); cursor: pointer; font-size: 14px; font-family: inherit; padding: 2px 6px; letter-spacing: 0.05em; transition: color 0.15s, border-color 0.15s; }
     .quad-btn:hover { color: var(--text); border-color: var(--text-mid); }
+    .quad-btn.flagged { color: var(--accent); border-color: var(--accent); }
+    /* Hamburger dropdown menu */
+    .menu-wrap { position: relative; display: inline-flex; }
+    .menu-dropdown { position: absolute; top: calc(100% + 5px); right: 0; min-width: 160px; background: var(--surface); border: 1px solid var(--border); border-radius: 7px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); display: none; flex-direction: column; overflow: hidden; z-index: 60; }
+    .menu-dropdown.open { display: flex; }
+    .menu-item { background: none; border: none; text-align: left; padding: 8px 13px; font-size: 13px; font-family: inherit; color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; transition: background 0.1s; }
+    .menu-item:hover { background: var(--user-bg); }
+    .menu-item .badge { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: 0; flex-shrink: 0; }
+    .menu-item.flagged .badge { opacity: 1; }
+    /* Map size slider */
+    #map-size { width: 88px; accent-color: var(--accent); cursor: pointer; }
 
     /* TL – Notebooks */
     #tl { flex: 0 0 25%; display: flex; flex-direction: column; border-bottom: 1px solid var(--quad-border); min-height: 0; overflow: hidden; }
@@ -44,7 +55,7 @@
     .notebook-del:hover { color: #e06c75; }
 
     /* BL – Map */
-    #bl { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; position: relative; }
+    #bl { flex: 1; display: flex; flex-direction: column; min-height: 120px; overflow: hidden; position: relative; }
     #canvas-wrap { flex: 1; position: relative; overflow: hidden; min-height: 0; background: #e4dfd4; }
 
     #zoom-controls { position: absolute; bottom: 10px; right: 10px; display: flex; flex-direction: column; gap: 3px; z-index: 2; }
@@ -124,7 +135,7 @@
 
     /* Input area */
     #input-area { border-top: 1px solid var(--quad-border); display: flex; flex-shrink: 0; }
-    #input-single { width: 33%; margin-left: auto; padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 9px; }
+    #input-single { width: 100%; padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 9px; }
     #input-split { flex: 1; display: none; }
     #input-split.active { display: flex; }
     .input-half { flex: 1; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -182,9 +193,15 @@
     <div class="quad-header">
       <span class="quad-title"><span class="brand">Digresser</span> · Notebooks</span>
       <button class="quad-btn" id="new-btn" title="New notebook">+</button>
-      <button class="quad-btn" id="save-btn" title="Save session to file">save</button>
-      <button class="quad-btn" id="load-btn" title="Load session from file">load</button>
-      <button class="quad-btn" id="instr-btn" title="Set instruction prompt">instr</button>
+      <div class="menu-wrap">
+        <button class="quad-btn" id="menu-btn" title="Menu">☰</button>
+        <div class="menu-dropdown" id="menu-dropdown">
+          <button class="menu-item" id="save-btn">Save session</button>
+          <button class="menu-item" id="load-btn">Load session</button>
+          <button class="menu-item" id="instr-btn">Instruction prompt <span class="badge"></span></button>
+          <button class="menu-item" id="apikey-btn">API key <span class="badge"></span></button>
+        </div>
+      </div>
       <input type="file" id="file-input" accept=".json" style="display:none">
     </div>
     <div id="notebooks-list">
@@ -196,6 +213,7 @@
   <div id="bl">
     <div class="quad-header">
       <span class="quad-title">Map</span>
+      <input type="range" id="map-size" min="15" max="70" step="1" title="Drag to resize notebooks vs. map">
     </div>
     <div id="canvas-wrap">
 
@@ -289,6 +307,20 @@
   </div>
 </div>
 
+<!-- API key modal -->
+<div id="apikey-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.35); z-index:100; align-items:center; justify-content:center;">
+  <div id="apikey-modal" style="background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:24px; width:min(480px,90vw); display:flex; flex-direction:column; gap:14px; box-shadow:0 8px 32px rgba(0,0,0,0.18);">
+    <div style="font-size:13px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-mid);">Anthropic API Key</div>
+    <div style="font-size:13px; color:var(--text-dim);">Stored only in this browser (localStorage) and sent with each request to your local server.</div>
+    <input id="apikey-text" type="password" autocomplete="off" placeholder="sk-ant-..." style="background:var(--surface); border:1px solid var(--border); border-radius:8px; color:var(--text); font-size:14px; font-family:inherit; padding:11px 14px; outline:none; transition:border-color 0.15s;">
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button id="apikey-clear" class="quad-btn">clear</button>
+      <button id="apikey-cancel" class="quad-btn">cancel</button>
+      <button id="apikey-save" style="background:var(--accent); color:#fff; border:none; border-radius:4px; padding:4px 14px; font-size:13px; font-family:inherit; cursor:pointer; font-weight:600;">save</button>
+    </div>
+  </div>
+</div>
+
 <script>
   // ── State ──────────────────────────────────────────────────
   let threads = [];
@@ -300,6 +332,12 @@
   let nodeCounter = 0;
   let currentSessionFilename = null;
   let systemInstruction = localStorage.getItem('digresser_instruction') || '';
+  let apiKey = localStorage.getItem('digresser_api_key') || '';
+  function apiHeaders() {
+    const h = { 'Content-Type': 'application/json' };
+    if (apiKey) h['X-Api-Key'] = apiKey;
+    return h;
+  }
   let pendingImage = null; // {data: base64string, mediaType: string}
 
   // ── DOM refs ───────────────────────────────────────────────
@@ -1051,6 +1089,7 @@
 
   // ── Panel helpers ──────────────────────────────────────────
   function scrollPanelToBottom(t) { t.panelEl.scrollTo({top:t.panelEl.scrollHeight,behavior:'smooth'}); }
+  function isNearBottom(t) { const el = t.panelEl; return el.scrollHeight - el.scrollTop - el.clientHeight < 80; }
   function hideEmptyState(t) { t.panelEl.querySelector('.empty-state')?.remove(); }
 
   function addUserMessage(thread, content) {
@@ -1311,7 +1350,7 @@
   async function fetchSummary(content) {
     try {
       const resp = await fetch('/summarize', {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
+        method: 'POST', headers: apiHeaders(),
         body: JSON.stringify({content}),
       });
       if (!resp.ok) { console.error('[summarize] HTTP', resp.status); return null; }
@@ -1355,9 +1394,14 @@
 
     try {
       const resp = await fetch('/query', {
-        method:'POST', headers:{'Content-Type':'application/json'},
+        method:'POST', headers: apiHeaders(),
         body: JSON.stringify({messages:thread.allMessages, system: systemInstruction || undefined}),
       });
+      if (!resp.ok) {
+        let msg = `Request failed (${resp.status})`;
+        try { const e = await resp.json(); if (e.detail) msg = e.detail; } catch {}
+        throw new Error(msg);
+      }
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();
       let buf = '';
@@ -1378,8 +1422,9 @@
               ({bubble:assistantBubble, node:assistantNode} = createAssistantMessage(thread));
             }
             textBuffer += data.text;
+            const stick = isNearBottom(thread);
             assistantBubble.innerHTML = renderMarkdown(textBuffer) + '<span class="cursor"></span>';
-            scrollPanelToBottom(thread);
+            if (stick) scrollPanelToBottom(thread);
             if (assistantNode) { assistantNode.content = textBuffer; scheduleRenderCanvas(); }
           }
           else if (data.type === 'done') {
@@ -1481,22 +1526,58 @@
   }
   function closeInstrModal() { instrOverlay.style.display = 'none'; }
 
-  instrBtn.style.color = systemInstruction ? 'var(--accent)' : '';
-  instrBtn.style.borderColor = systemInstruction ? 'var(--accent)' : '';
-  instrBtn.addEventListener('click', openInstrModal);
+  // ── Hamburger menu ────────────────────────────────────────
+  const menuBtn      = document.getElementById('menu-btn');
+  const menuDropdown = document.getElementById('menu-dropdown');
+  const apikeyBtn    = document.getElementById('apikey-btn');
+
+  // Reflect whether instruction / API key are set via badges + hamburger highlight
+  function updateMenuFlags() {
+    instrBtn.classList.toggle('flagged', !!systemInstruction);
+    apikeyBtn.classList.toggle('flagged', !!apiKey);
+    menuBtn.classList.toggle('flagged', !!systemInstruction || !!apiKey);
+  }
+
+  function closeMenu() { menuDropdown.classList.remove('open'); }
+  menuBtn.addEventListener('click', e => { e.stopPropagation(); menuDropdown.classList.toggle('open'); });
+  document.addEventListener('click', e => { if (!menuDropdown.contains(e.target) && e.target !== menuBtn) closeMenu(); });
+  menuDropdown.querySelectorAll('.menu-item').forEach(el => el.addEventListener('click', closeMenu));
+
+  instrBtn.addEventListener('click', () => { closeMenu(); openInstrModal(); });
   instrOverlay.addEventListener('click', e => { if (e.target === instrOverlay) closeInstrModal(); });
   document.getElementById('instr-cancel').addEventListener('click', closeInstrModal);
   document.getElementById('instr-clear').addEventListener('click', () => { instrTextEl.value = ''; });
   document.getElementById('instr-save').addEventListener('click', () => {
     systemInstruction = instrTextEl.value.trim();
     localStorage.setItem('digresser_instruction', systemInstruction);
-    instrBtn.style.color = systemInstruction ? 'var(--accent)' : '';
-    instrBtn.style.borderColor = systemInstruction ? 'var(--accent)' : '';
+    updateMenuFlags();
     closeInstrModal();
   });
   instrTextEl.addEventListener('keydown', e => {
     if (e.key === 'Escape') closeInstrModal();
   });
+
+  // ── API key modal ─────────────────────────────────────────
+  const apikeyOverlay = document.getElementById('apikey-overlay');
+  const apikeyTextEl  = document.getElementById('apikey-text');
+  function openApiKeyModal() { apikeyTextEl.value = apiKey; apikeyOverlay.style.display = 'flex'; apikeyTextEl.focus(); }
+  function closeApiKeyModal() { apikeyOverlay.style.display = 'none'; }
+  apikeyBtn.addEventListener('click', () => { closeMenu(); openApiKeyModal(); });
+  apikeyOverlay.addEventListener('click', e => { if (e.target === apikeyOverlay) closeApiKeyModal(); });
+  document.getElementById('apikey-cancel').addEventListener('click', closeApiKeyModal);
+  document.getElementById('apikey-clear').addEventListener('click', () => { apikeyTextEl.value = ''; });
+  document.getElementById('apikey-save').addEventListener('click', () => {
+    apiKey = apikeyTextEl.value.trim();
+    localStorage.setItem('digresser_api_key', apiKey);
+    updateMenuFlags();
+    closeApiKeyModal();
+  });
+  apikeyTextEl.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeApiKeyModal();
+    if (e.key === 'Enter') document.getElementById('apikey-save').click();
+  });
+
+  updateMenuFlags();
 
   document.getElementById('new-btn').addEventListener('click', () => {
     if (isStreaming) return;
@@ -1568,6 +1649,20 @@
       handle.classList.remove('dragging');
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
+    });
+  })();
+
+  // ── Notebooks / map size slider ───────────────────────────
+  (function() {
+    const slider = document.getElementById('map-size');
+    const tl = document.getElementById('tl');
+    const apply = v => { tl.style.flex = `0 0 ${v}%`; };
+    const saved = parseInt(localStorage.getItem('digresser_map_split') || '25', 10);
+    slider.value = saved; apply(saved);
+    slider.addEventListener('input', () => {
+      apply(slider.value);
+      localStorage.setItem('digresser_map_split', slider.value);
+      scheduleRenderCanvas();
     });
   })();
 

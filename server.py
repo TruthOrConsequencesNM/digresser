@@ -12,16 +12,22 @@ from pathlib import Path
 import anthropic
 import uvicorn
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 load_dotenv()
-load_dotenv(".env.example")  # fallback if .env doesn't exist
 
 app = FastAPI()
-client = anthropic.Anthropic()
+
+
+def get_client(request_key: str | None) -> anthropic.Anthropic:
+    """Build a client from the per-request key, falling back to the environment."""
+    key = request_key or os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
+        raise HTTPException(401, "No API key. Add one via the menu in the app.")
+    return anthropic.Anthropic(api_key=key)
 
 STATIC_DIR = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -47,7 +53,8 @@ class SummarizeRequest(BaseModel):
 
 
 @app.post("/summarize")
-async def summarize(request: SummarizeRequest):
+async def summarize(request: SummarizeRequest, x_api_key: str | None = Header(default=None)):
+    client = get_client(x_api_key)
     response = client.messages.create(
         model="claude-haiku-4-5-20251001",
         max_tokens=30,
@@ -79,7 +86,9 @@ _SYSTEM_BASE = (
 
 
 @app.post("/query")
-async def query(request: QueryRequest):
+async def query(request: QueryRequest, x_api_key: str | None = Header(default=None)):
+    client = get_client(x_api_key)
+
     def generate():
         kwargs = dict(model="claude-opus-4-6", max_tokens=8096, messages=request.messages)
         combined_system = _SYSTEM_BASE
@@ -166,7 +175,7 @@ def open_browser():
 
 if __name__ == "__main__":
     if not os.environ.get("ANTHROPIC_API_KEY"):
-        print("Warning: ANTHROPIC_API_KEY not set. Create a .env file with your key.")
+        print("No ANTHROPIC_API_KEY in environment — you can add a key from the menu in the app.")
 
     threading.Thread(target=open_browser, daemon=True).start()
     print("Starting Digresser at http://localhost:8000")
